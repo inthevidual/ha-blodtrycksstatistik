@@ -16,7 +16,7 @@ import ha
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("blodtryck")
 
-APP_VERSION = "0.1.0"  # keep in sync with config.yaml
+APP_VERSION = "0.1.1"  # keep in sync with config.yaml
 
 app = Flask(__name__, static_folder="static", static_url_path="")
 
@@ -123,6 +123,13 @@ def bootstrap():
 def sync_now():
     new = ha.sync(full=bool((request.get_json(silent=True) or {}).get("full")))
     return jsonify({"new": new, **bootstrap_payload()})
+
+
+@app.post("/api/fetch")
+def fetch_now():
+    """Ask the monitor for its latest reading via Home Assistant."""
+    result = ha.fetch_from_device()
+    return jsonify({**result, **bootstrap_payload()})
 
 
 @app.get("/api/readings")

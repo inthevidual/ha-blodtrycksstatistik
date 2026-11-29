@@ -4,7 +4,7 @@
 
 - Finds every blood pressure monitor set up with the
   [Omron integration](https://github.com/eigger/hass-omron) (eigger/hass-omron).
-- Every two minutes, reads the recorder history of the monitor's sensors and
+- Every 30 seconds, reads the recorder history of the monitor's sensors and
   stores each new reading in its own SQLite database (`/data`, included in
   Home Assistant backups). Home Assistant's own history is purged after 10
   days by default and its long-term statistics are hourly averages, so this
@@ -18,6 +18,9 @@
   deviation, lowest and highest of every value, counts per classification
   and per-day averages. Derived values are live Excel formulas, with their
   results also stored so the file reads correctly in previewers.
+- **Hämta senaste** asks the monitor for its newest reading right away (it
+  presses the integration's *Refresh data* button) and shows it when it
+  arrives. The monitor has to be awake and within Bluetooth range.
 - Readings can be hidden (the eye button), which leaves them out of the
   list totals and the export. Nothing is deleted.
 

@@ -32,6 +32,8 @@ REGISTRY = [
      "device_id": DEV, "unique_id": "hem_7188t1_leo_abcd_none_irregular_pulse"},
     {"entity_id": "sensor.huset_omron_pulstryck", "platform": "omron", "device_id": DEV,
      "unique_id": "hem_7188t1_leo_abcd_none_pulse_pressure"},
+    {"entity_id": "button.huset_omron_uppdatera_data", "platform": "omron", "device_id": DEV,
+     "unique_id": "hem_7188t1_leo_abcd_none_refresh_data"},
     {"entity_id": "sensor.other", "platform": "hue", "device_id": "x", "unique_id": "heart_rate"},
 ]
 
@@ -86,6 +88,7 @@ def test_map_entities():
     assert roles["sys"] == "sensor.huset_omron_systoliskt"
     assert roles["cuff_loose"] == "binary_sensor.huset_omron_manschettpassning"
     assert "pulse_pressure" not in roles.values()
+    assert roles["refresh"] == "button.huset_omron_uppdatera_data"
 
 
 def test_build_readings():

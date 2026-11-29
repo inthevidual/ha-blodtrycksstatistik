@@ -19,7 +19,7 @@ import db
 log = logging.getLogger("blodtryck.ha")
 
 TIMEOUT = 30
-SYNC_INTERVAL = 120  # seconds between history reconciles
+SYNC_INTERVAL = 30  # seconds between history reconciles
 FIRST_SYNC_LOOKBACK = dt.timedelta(days=60)  # recorder keeps 10 days by default
 OVERLAP = dt.timedelta(minutes=30)
 REGISTRY_REFRESH = 3600
@@ -47,6 +47,20 @@ def _get(path):
         base + "/api" + path, headers={"Authorization": f"Bearer {token}"}
     )
     with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+        return json.load(resp)
+
+
+def _post(path, payload):
+    base, token = _base()
+    if not base:
+        return None
+    req = urllib.request.Request(
+        base + "/api" + path,
+        method="POST",
+        data=json.dumps(payload).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    with urllib.request.urlopen(req, timeout=90) as resp:
         return json.load(resp)
 
 
@@ -178,7 +192,9 @@ def sync(full=False):
             devices = discover(force=full)
             new = 0
             for dev_id, dev in devices.items():
-                history = _history(list(dev["roles"].values()), start, now)
+                history = _history(
+                    [e for r, e in dev["roles"].items() if r != "refresh"], start, now
+                )
                 new += db.insert_readings(collector.build_readings(dev_id, dev, history))
             db.set_setting("synced_until", collector.iso(now))
             with status.lock:
@@ -192,6 +208,38 @@ def sync(full=False):
             with status.lock:
                 status.last_error = str(e)
             return 0
+
+
+FETCH_WAIT = 20  # seconds to wait for a polled reading to reach the recorder
+
+
+def fetch_from_device():
+    """Press the integration's refresh button(s), then sync until a reading lands.
+
+    Returns {"new": n, "error": str|None}.
+    """
+    if not available():
+        return {"new": 0, "error": "no_connection"}
+    try:
+        devices = discover()
+    except Exception as e:
+        return {"new": 0, "error": str(e)}
+    buttons = [d["roles"]["refresh"] for d in devices.values() if "refresh" in d["roles"]]
+    error = None
+    for entity_id in buttons:
+        try:
+            _post("/services/button/press", {"entity_id": entity_id})
+        except urllib.error.HTTPError as e:
+            # The integration raises when the monitor does not answer
+            error = "device_unreachable" if e.code in (400, 500) else str(e)
+        except (urllib.error.URLError, OSError, ValueError) as e:
+            error = str(e)
+    new = sync()
+    deadline = time.time() + (FETCH_WAIT if not error else 0)
+    while not new and time.time() < deadline:
+        time.sleep(2)
+        new = sync()
+    return {"new": new, "error": error if not new else None}
 
 
 def start_sync_loop():

@@ -27,6 +27,7 @@ ROLE_SUFFIXES = {
     "body_movement": "body_movement",
     "cuff_fit": "cuff_loose",  # problem class: on = cuff too loose
     "improper_position": "improper_position",
+    "refresh_data": "refresh",  # button: poll the monitor now
 }
 VALUE_ROLES = ("sys", "dia", "bpm")
 FLAG_ROLES = ("irregular_pulse", "body_movement", "cuff_loose", "improper_position")

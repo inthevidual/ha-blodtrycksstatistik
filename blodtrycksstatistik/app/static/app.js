@@ -3,7 +3,10 @@
 const I18N = {
   sv: {
     appTitle: "Blodtrycksstatistik",
-    syncNow: "Hämta nu",
+    appTitleShort: "Blodtryck",
+    fetchLatest: "Hämta senaste",
+    fetching: "Frågar mätaren…",
+    unreachable: "Mätaren svarade inte. Är den på och inom räckhåll?",
     period: "Period",
     from: "Från",
     to: "Till",
@@ -22,7 +25,7 @@ const I18N = {
     thisYear: "I år",
     all: "Allt",
     none: "Inga mätningar i perioden.",
-    noneAtAll: "Inga mätningar sparade ännu. De hämtas från Home Assistant varannan minut.",
+    noneAtAll: "Inga mätningar sparade ännu. De hämtas löpande från Home Assistant.",
     count: (n) => (n === 1 ? "1 mätning" : `${n} mätningar`),
     hiddenCount: (n) => `${n} dold${n === 1 ? "" : "a"} tas inte med`,
     mean: "snitt",
@@ -40,7 +43,10 @@ const I18N = {
   },
   en: {
     appTitle: "Blood pressure",
-    syncNow: "Fetch now",
+    appTitleShort: "BP",
+    fetchLatest: "Get latest",
+    fetching: "Asking the monitor…",
+    unreachable: "The monitor did not answer. Is it on and in range?",
     period: "Period",
     from: "From",
     to: "To",
@@ -59,7 +65,7 @@ const I18N = {
     thisYear: "This year",
     all: "All",
     none: "No readings in this period.",
-    noneAtAll: "No readings stored yet. They are fetched from Home Assistant every two minutes.",
+    noneAtAll: "No readings stored yet. They are fetched from Home Assistant continuously.",
     count: (n) => (n === 1 ? "1 reading" : `${n} readings`),
     hiddenCount: (n) => `${n} hidden, not exported`,
     mean: "mean",
@@ -399,6 +405,13 @@ function syncHaTheme() {
   }
 }
 
+function applyBoot(data) {
+  const keep = { schemes: state.boot.schemes };
+  state.boot = { ...state.boot, ...data, ...keep };
+  if (data.today) state.today = data.today;
+  renderStatus();
+}
+
 /* ---- boot ---- */
 
 async function boot() {
@@ -437,21 +450,36 @@ async function boot() {
   $("btn-export").addEventListener("click", (e) => {
     if ($("btn-export").classList.contains("disabled")) e.preventDefault();
   });
-  $("btn-sync").addEventListener("click", async () => {
-    const btn = $("btn-sync");
+  $("btn-fetch").addEventListener("click", async () => {
+    const btn = $("btn-fetch");
     btn.classList.add("spinning");
+    btn.disabled = true;
+    toast(t("fetching"));
     try {
-      const data = await api("POST", "api/sync", {});
-      state.boot = { ...state.boot, ...data };
-      renderStatus();
-      toast(t("newReadings", data.new));
-      await load();
+      const data = await api("POST", "api/fetch", {});
+      applyBoot(data);
+      toast(data.error === "device_unreachable" && !data.new ? t("unreachable") : t("newReadings", data.new));
+      if (data.new) await load();
     } catch (e) {
       toast(t("failed"));
     } finally {
       btn.classList.remove("spinning");
+      btn.disabled = false;
     }
   });
+
+  // Pick up readings that arrive on their own (the app syncs every 30 s)
+  setInterval(async () => {
+    if (document.hidden) return;
+    try {
+      const data = await api("GET", "api/bootstrap");
+      const changed = data.stats.total !== state.boot.stats.total || data.stats.last !== state.boot.stats.last;
+      applyBoot(data);
+      if (changed) await load();
+    } catch (e) {
+      /* transient */
+    }
+  }, 30000);
 
   await load();
 }

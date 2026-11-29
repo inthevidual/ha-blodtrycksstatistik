@@ -1,5 +1,5 @@
 name: Blodtrycksstatistik
-version: "0.1.0"
+version: "0.1.1"
 slug: blodtrycksstatistik
 description: Omron blood pressure readings from Home Assistant, by date range, exported to Excel / Blodtrycksmätningar till Excel
 url: https://github.com/inthevidual/ha-blodtrycksstatistik

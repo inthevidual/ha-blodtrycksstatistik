@@ -30,4 +30,21 @@ assert ha.sync(full=True) == 3
 assert ha.sync() == 0  # second pass: overlap window, nothing new
 assert ha.status.last_error is None and ha.status.devices
 assert "%2B00%3A00" in calls[0]  # start time's "+" survives the URL
+assert all("button." not in c for c in calls)  # the button has no history to read
+
+# fetch: the press reaches HA, and an unresponsive monitor is reported
+import urllib.error  # noqa: E402
+pressed = []
+def fake_post(path, payload):
+    pressed.append((path, payload))
+    return []
+ha._post = fake_post
+ha.FETCH_WAIT = 0
+r = ha.fetch_from_device()
+assert pressed == [("/services/button/press", {"entity_id": "button.huset_omron_uppdatera_data"})]
+assert r == {"new": 0, "error": None}
+def failing_post(path, payload):
+    raise urllib.error.HTTPError(path, 500, "err", {}, None)
+ha._post = failing_post
+assert ha.fetch_from_device()["error"] == "device_unreachable"
 print("sync ok:", len(db.readings()), "readings;", len(calls), "history calls")
