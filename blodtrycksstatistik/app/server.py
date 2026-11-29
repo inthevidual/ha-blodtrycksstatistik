@@ -16,9 +16,12 @@ import ha
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("blodtryck")
 
-APP_VERSION = "0.1.1"  # keep in sync with config.yaml
+APP_VERSION = "0.1.2"  # keep in sync with config.yaml
 
 app = Flask(__name__, static_folder="static", static_url_path="")
+# Revalidate static files on every load: without this, browsers cache app.js
+# heuristically and an updated app runs a stale script.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 
 
 def tz():
@@ -81,7 +84,10 @@ def present(row):
 
 @app.get("/")
 def index():
-    return app.send_static_file("index.html")
+    """index.html with versioned asset URLs, never cached."""
+    with open(os.path.join(app.static_folder, "index.html"), encoding="utf-8") as f:
+        html = f.read().replace("__VERSION__", APP_VERSION)
+    return Response(html, mimetype="text/html", headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/health")

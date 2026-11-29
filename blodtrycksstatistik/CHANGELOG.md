@@ -13,3 +13,8 @@
 - Syncs every 30 seconds instead of two minutes; the open page picks up new
   readings by itself.
 - Shorter title on narrow screens.
+
+## 0.1.2
+
+- Fix: a browser that had opened an earlier version could keep running its
+  cached script after an update. Assets are now versioned and revalidated.
